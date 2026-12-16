@@ -14,8 +14,11 @@ const port = Number(process.env.PORT || 3000)
 if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET 설정이 필요합니다.')
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-// __dirname = todo-app/backend/src  →  ../../frontend/dist = todo-app/frontend/dist
 const frontendDist = path.join(__dirname, '../../frontend/dist')
+
+console.log('[startup] FRONTEND_URL:', process.env.FRONTEND_URL)
+console.log('[startup] BACKEND_URL:', process.env.BACKEND_URL)
+console.log('[startup] cookie.secure will be:', frontend.startsWith('https:'))
 
 const app = express()
 app.use(cors({ origin: frontend, credentials: true }))
@@ -28,21 +31,28 @@ app.use((req, res, next) => {
 })
 app.use(express.json())
 app.get('/api/health', (_req, res) => res.json({ ok: true, database: 'supabase' }))
-// Single-process app. Browser cookies contain only an opaque session ID.
+
 app.use(session({
   name: 'todo.sid',
   secret: process.env.SESSION_SECRET,
   resave: false, saveUninitialized: false,
   cookie: { secure: frontend.startsWith('https:'), httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 },
 }))
-// OAuth PKCE callback — both paths handle the same logic.
-// /oauth/callback is the preferred redirect target; root is the Supabase fallback.
+
+// Log every incoming request with cookie presence
+app.use((req, res, next) => {
+  const cookies = req.headers.cookie || ''
+  const hasSid = cookies.includes('todo.sid=')
+  const hasOauth = cookies.includes('_oauth=')
+  console.log(`[req] ${req.method} ${req.path} | sid:${hasSid} _oauth:${hasOauth} | session.auth:${!!req.session?.auth}`)
+  next()
+})
+
 app.get('/oauth/callback', oauthCallback)
 app.get('/', (req, res, next) => {
   if (typeof req.query.code === 'string') return oauthCallback(req, res)
   next()
 })
-// This header can only reject a stale request. It never selects or authenticates a user.
 app.use('/api', (req, res, next) => {
   const expected = req.get('X-Todo-Account')
   check(!expected || expected === req.session.auth?.userId, '로그인한 계정이 바뀌었습니다.', 409)
@@ -52,9 +62,7 @@ app.use('/api/auth', authRouter)
 app.use('/api/todos', todosRouter)
 app.use('/api/categories', labelsRouter('categories'))
 app.use('/api/tags', labelsRouter('tags'))
-// Serve the built React app. Falls through if the file does not exist.
 app.use(express.static(frontendDist))
-// SPA fallback: any path not matched above returns index.html (Express 5 wildcard syntax).
 app.get('/*path', (_req, res) => res.sendFile(path.join(frontendDist, 'index.html')))
 app.use(errorHandler)
 app.listen(port, '0.0.0.0', () => console.log(`Server: http://localhost:${port}`))
