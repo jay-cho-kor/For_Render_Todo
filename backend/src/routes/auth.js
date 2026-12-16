@@ -59,8 +59,13 @@ export async function oauthCallback(req, res) {
   console.log('[callback] tokens saved, session.auth set:', !!req.session.auth)
   req.session.save(err => {
     if (err) console.log('[callback] save-error:', err?.message)
-    else console.log('[callback] session saved OK, redirecting to frontend')
-    res.redirect(frontend)
+    else console.log('[callback] session saved OK, sid:', req.session.id)
+    // Use a 200 HTML page with JS redirect instead of 302.
+    // Render's reverse proxy strips Set-Cookie from 302 redirect responses,
+    // so the session cookie never reaches the browser via res.redirect().
+    res.send(`<!doctype html><html><head>
+<script>window.location.replace(${JSON.stringify(frontend)})</script>
+</head><body>Redirecting...</body></html>`)
   })
 }
 
