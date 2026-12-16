@@ -47,7 +47,11 @@ export async function oauthCallback(req, res) {
   if (error || !data.session) return fail('exchange: ' + (error?.message ?? 'no-session'))
   await regenerate(req)
   saveTokens(req, data.session)
-  res.redirect(frontend)
+  console.log('[oauth/callback] SUCCESS sid:', req.session.id, 'user:', data.session.user?.email)
+  req.session.save(err => {
+    if (err) console.log('[oauth/callback] save-error:', err?.message)
+    res.redirect(frontend)
+  })
 }
 
 router.post('/email', async (req, res) => {
