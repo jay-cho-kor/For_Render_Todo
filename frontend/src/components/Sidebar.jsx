@@ -38,7 +38,7 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-logo">✅ Todo</div>
+      <div className="sidebar-logo">{state.user?.name}의 할 일</div>
 
       <div className="sidebar-section">
         <div className="sidebar-section-label">뷰</div>
