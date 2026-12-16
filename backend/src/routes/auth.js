@@ -64,7 +64,10 @@ router.post('/email', async (req, res) => {
   res.json({ ok: true })
 })
 
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', (req, res, next) => {
+  console.log('[/me] sid:', req.session?.id?.slice(0, 8), 'has auth:', !!req.session?.auth)
+  next()
+}, requireAuth, async (req, res) => {
   const { data: { user }, error } = await authClient().getUser(req.session.auth.access)
   check(!error && user && user.id === req.session.auth.userId, '다시 로그인해 주세요.', 401)
   res.json({ id: user.id, email: user.email, name: user.user_metadata?.full_name || user.email,
