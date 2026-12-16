@@ -13,28 +13,37 @@ const regenerate = req => new Promise((resolve, reject) =>
   req.session.regenerate(err => err ? reject(err) : resolve()))
 
 router.get('/google', async (req, res) => {
-  const oauth = { storage: {}, expires: Date.now() + 600000 }
-  req.session.oauth = oauth
-  const { data, error } = await oauthClient(oauth.storage).signInWithOAuth({
+  const storage = {}
+  const { data, error } = await oauthClient(storage).signInWithOAuth({
     provider: 'google', options: { redirectTo: callback, skipBrowserRedirect: true },
   })
-  console.log('[oauth/google] callbackURL:', callback, '| error:', error?.message ?? 'none')
   if (error || !data.url) return res.redirect(frontend + '?error=auth')
+  // Store PKCE verifier in a dedicated cookie — more reliable than session across OAuth redirects.
+  const pkce = Buffer.from(JSON.stringify({ storage, exp: Date.now() + 600000 })).toString('base64url')
+  res.cookie('_oauth', pkce, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600000 })
   res.redirect(data.url)
 })
 
 // The Supabase project Site URL points at /oauth/callback, never at React.
 export async function oauthCallback(req, res) {
-  const oauth = req.session.oauth
   const hasCode = typeof req.query.code === 'string'
-  console.log('[oauth/callback] path:', req.path, '| session.oauth:', oauth ? 'EXISTS' : 'MISSING', '| hasCode:', hasCode, '| query.error:', req.query.error ?? 'none')
-  delete req.session.oauth
+  // Parse the PKCE cookie manually (no cookie-parser dependency needed).
+  const rawPkce = (req.headers.cookie || '').split(';').map(s => s.trim())
+    .find(s => s.startsWith('_oauth='))
+  const pkceB64 = rawPkce ? rawPkce.slice('_oauth='.length) : null
+  res.clearCookie('_oauth')
+
   const fail = (reason) => { console.log('[oauth/callback] FAIL:', reason); return res.redirect(frontend + '?error=auth') }
-  if (!oauth && !hasCode && !req.query.error) return res.redirect(frontend)
-  if (!oauth) return fail('no-session')
-  if (oauth.expires < Date.now()) return fail('expired')
+  if (!hasCode && !req.query.error) return res.redirect(frontend)
   if (!hasCode) return fail('no-code query=' + JSON.stringify(req.query))
-  const { data, error } = await oauthClient(oauth.storage).exchangeCodeForSession(req.query.code)
+  if (!pkceB64) return fail('no-pkce-cookie')
+
+  let pkce
+  try { pkce = JSON.parse(Buffer.from(pkceB64, 'base64url').toString()) }
+  catch { return fail('invalid-pkce-cookie') }
+  if (pkce.exp < Date.now()) return fail('pkce-expired')
+
+  const { data, error } = await oauthClient(pkce.storage).exchangeCodeForSession(req.query.code)
   if (error || !data.session) return fail('exchange: ' + (error?.message ?? 'no-session'))
   await regenerate(req)
   saveTokens(req, data.session)
