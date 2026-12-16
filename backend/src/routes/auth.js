@@ -18,6 +18,7 @@ router.get('/google', async (req, res) => {
   const { data, error } = await oauthClient(oauth.storage).signInWithOAuth({
     provider: 'google', options: { redirectTo: callback, skipBrowserRedirect: true },
   })
+  console.log('[oauth/google] callbackURL:', callback, '| error:', error?.message ?? 'none')
   if (error || !data.url) return res.redirect(frontend + '?error=auth')
   res.redirect(data.url)
 })
@@ -25,12 +26,16 @@ router.get('/google', async (req, res) => {
 // The Supabase project Site URL points at /oauth/callback, never at React.
 export async function oauthCallback(req, res) {
   const oauth = req.session.oauth
+  const hasCode = typeof req.query.code === 'string'
+  console.log('[oauth/callback] path:', req.path, '| session.oauth:', oauth ? 'EXISTS' : 'MISSING', '| hasCode:', hasCode, '| query.error:', req.query.error ?? 'none')
   delete req.session.oauth
-  const fail = () => res.redirect(frontend + '?error=auth')
-  if (!oauth && !req.query.code && !req.query.error) return res.redirect(frontend)
-  if (!oauth || oauth.expires < Date.now() || typeof req.query.code !== 'string') return fail()
+  const fail = (reason) => { console.log('[oauth/callback] FAIL:', reason); return res.redirect(frontend + '?error=auth') }
+  if (!oauth && !hasCode && !req.query.error) return res.redirect(frontend)
+  if (!oauth) return fail('no-session')
+  if (oauth.expires < Date.now()) return fail('expired')
+  if (!hasCode) return fail('no-code query=' + JSON.stringify(req.query))
   const { data, error } = await oauthClient(oauth.storage).exchangeCodeForSession(req.query.code)
-  if (error || !data.session) return fail()
+  if (error || !data.session) return fail('exchange: ' + (error?.message ?? 'no-session'))
   await regenerate(req)
   saveTokens(req, data.session)
   res.redirect(frontend)
