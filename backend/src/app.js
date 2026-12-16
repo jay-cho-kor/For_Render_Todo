@@ -35,8 +35,13 @@ app.use(session({
   resave: false, saveUninitialized: false,
   cookie: { secure: frontend.startsWith('https:'), httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 },
 }))
-// OAuth PKCE callback. Must be a distinct path so the React SPA can serve GET /.
+// OAuth PKCE callback — both paths handle the same logic.
+// /oauth/callback is the preferred redirect target; root is the Supabase fallback.
 app.get('/oauth/callback', oauthCallback)
+app.get('/', (req, res, next) => {
+  if (typeof req.query.code === 'string') return oauthCallback(req, res)
+  next()
+})
 // This header can only reject a stale request. It never selects or authenticates a user.
 app.use('/api', (req, res, next) => {
   const expected = req.get('X-Todo-Account')
