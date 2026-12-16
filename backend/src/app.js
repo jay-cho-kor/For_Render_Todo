@@ -16,11 +16,10 @@ if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET 설정이 필�
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const frontendDist = path.join(__dirname, '../../frontend/dist')
 
-console.log('[startup] FRONTEND_URL:', process.env.FRONTEND_URL)
-console.log('[startup] BACKEND_URL:', process.env.BACKEND_URL)
-console.log('[startup] cookie.secure will be:', frontend.startsWith('https:'))
-
 const app = express()
+// Render (and most PaaS) terminate TLS at the proxy and forward requests to Node as HTTP.
+// Without this, req.secure is false and express-session refuses to set Secure cookies.
+app.set('trust proxy', 1)
 app.use(cors({ origin: frontend, credentials: true }))
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store')
@@ -31,23 +30,12 @@ app.use((req, res, next) => {
 })
 app.use(express.json())
 app.get('/api/health', (_req, res) => res.json({ ok: true, database: 'supabase' }))
-
 app.use(session({
   name: 'todo.sid',
   secret: process.env.SESSION_SECRET,
   resave: false, saveUninitialized: false,
-  cookie: { secure: frontend.startsWith('https:'), httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 },
+  cookie: { secure: true, httpOnly: true, sameSite: 'lax', maxAge: 7 * 86400000 },
 }))
-
-// Log every incoming request with cookie presence
-app.use((req, res, next) => {
-  const cookies = req.headers.cookie || ''
-  const hasSid = cookies.includes('todo.sid=')
-  const hasOauth = cookies.includes('_oauth=')
-  console.log(`[req] ${req.method} ${req.path} | sid:${hasSid} _oauth:${hasOauth} | session.auth:${!!req.session?.auth}`)
-  next()
-})
-
 app.get('/oauth/callback', oauthCallback)
 app.get('/', (req, res, next) => {
   if (typeof req.query.code === 'string') return oauthCallback(req, res)

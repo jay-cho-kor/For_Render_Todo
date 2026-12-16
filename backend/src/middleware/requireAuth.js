@@ -12,7 +12,6 @@ export function saveTokens(req, session) {
 
 export default async function requireAuth(req, res, next) {
   let auth = req.session.auth
-  if (!auth) console.log('[requireAuth] FAIL no session.auth, sid:', req.session?.id ?? 'none')
   check(auth, '로그인이 필요합니다.', 401)
   if (auth.expires < Date.now() / 1000 + 60) {
     // Concurrent list/category/tag requests must not rotate a refresh token twice.
