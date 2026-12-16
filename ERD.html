@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Todo App — ERD</title>
+<style>
+  body { font-family: sans-serif; background: #f9f9f7; color: #2c2c2a; margin: 0; padding: 2rem; }
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 0.25rem; }
+  p.sub { font-size: 13px; color: #5f5e5a; margin: 0 0 1.5rem; }
+  #erd { background: #fff; border: 1px solid #d3d1c7; border-radius: 12px; padding: 1.5rem; overflow-x: auto; }
+  #erd svg { max-width: 100%; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; font-size: 13px; }
+  th { text-align: left; padding: 6px 10px; background: #f1efe8; font-weight: 500; border-bottom: 1px solid #d3d1c7; }
+  td { padding: 6px 10px; border-bottom: 1px solid #eee; color: #3d3d3d; }
+  td code { background: #f1efe8; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  h2 { font-size: 15px; font-weight: 500; margin: 2rem 0 0.5rem; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1a1a18; color: #c0c0c0; }
+    #erd { background: #2c2c2a; border-color: #444441; }
+    th { background: #2c2c2a; border-color: #444; }
+    td { border-color: #333; color: #aaa; }
+    td code { background: #333; }
+  }
+</style>
+</head>
+<body>
+<h1>Todo App — 데이터베이스 ERD</h1>
+<p class="sub">작성일: 2026-12-16 &nbsp;·&nbsp; DB: Supabase PostgreSQL &nbsp;·&nbsp; 앱 테이블 5개 및 auth.users</p>
+
+<p class="sub">모든 앱 테이블에 user_id와 RLS를 적용합니다. 로그인한 사용자는 자신의 데이터만 조회하고 변경할 수 있습니다.</p>
+<div id="erd"></div>
+
+<h2>테이블별 역할</h2>
+<table>
+  <tr><th>테이블</th><th>역할</th><th>주요 컬럼</th></tr>
+  <tr><td><code>AUTH_USERS</code></td><td>Supabase Auth가 관리하는 사용자</td><td>id (UUID), email</td></tr>
+  <tr><td><code>CATEGORIES</code></td><td>큰 카테고리 (업무·개인 등)</td><td>name, color, position</td></tr>
+  <tr><td><code>TAGS</code></td><td>세부 태그 (여러 개 붙임)</td><td>name, color</td></tr>
+  <tr><td><code>RECURRENCE_RULES</code></td><td>반복 규칙 정의</td><td>frequency, interval_count, end_date, max_occurrences</td></tr>
+  <tr><td><code>TODOS</code></td><td>핵심 테이블 (계층 구조 포함)</td><td>parent_id, is_dateless, eisenhower_quadrant, position, is_collapsed</td></tr>
+  <tr><td><code>TODO_TAGS</code></td><td>TODOS ↔ TAGS 다대다 연결</td><td>user_id, todo_id, tag_id</td></tr>
+</table>
+
+<h2>TODOS 주요 컬럼 설명</h2>
+<table>
+  <tr><th>컬럼</th><th>설명</th></tr>
+  <tr><td><code>parent_id</code></td><td>자기 자신 참조 → 계층(하위 TODO) 구현</td></tr>
+  <tr><td><code>recurrence_rule_id</code></td><td>반복 그룹 ID. 한 회차를 지워도 나머지 일정은 유지</td></tr>
+  <tr><td><code>is_dateless</code></td><td>due_date가 NULL이면 자동으로 참</td></tr>
+  <tr><td><code>eisenhower_quadrant</code></td><td>1=Do / 2=Schedule / 3=Delegate / 4=Eliminate</td></tr>
+  <tr><td><code>position</code></td><td>같은 상위 항목 내의 정렬 순서</td></tr>
+  <tr><td><code>is_collapsed</code></td><td>계층 접힘 상태 저장</td></tr>
+  <tr><td><code>duration_minutes</code></td><td>소요 시간 (분 단위)</td></tr>
+  <tr><td><code>start_time</code></td><td>시작 시간</td></tr>
+  <tr><td><code>due_date</code></td><td>마감일</td></tr>
+</table>
+
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: 'sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    lineColor: dark ? '#9a9a9a' : '#727272',
+    textColor: dark ? '#c0c0c0' : '#3d3d3d',
+    primaryColor: dark ? '#3C3489' : '#EEEDFE',
+    primaryBorderColor: dark ? '#7F77DD' : '#534AB7',
+    primaryTextColor: dark ? '#CECBF6' : '#26215C',
+    secondaryColor: dark ? '#085041' : '#E1F5EE',
+    secondaryBorderColor: dark ? '#1D9E75' : '#0F6E56',
+    secondaryTextColor: dark ? '#9FE1CB' : '#04342C',
+  },
+  er: { diagramPadding: 20, layoutDirection: 'TB', minEntityWidth: 100, minEntityHeight: 75, entityPadding: 15 }
+});
+
+const diagram = `erDiagram
+  AUTH_USERS {
+    uuid id PK
+    string email
+  }
+  CATEGORIES {
+    int id PK
+    uuid user_id FK
+    string name
+    string color
+    string icon
+    float8 position
+    timestamptz created_at
+  }
+  TAGS {
+    int id PK
+    uuid user_id FK
+    string name
+    string color
+    timestamptz created_at
+  }
+  RECURRENCE_RULES {
+    int id PK
+    uuid user_id FK
+    string frequency
+    int interval_count
+    date end_date
+    int max_occurrences
+    timestamptz created_at
+  }
+  TODOS {
+    int id PK
+    uuid user_id FK
+    int parent_id FK
+    int category_id FK
+    int recurrence_rule_id FK
+    string title
+    text notes
+    boolean is_completed
+    timestamptz completed_at
+    date due_date
+    text start_time
+    int duration_minutes
+    boolean is_dateless
+    int eisenhower_quadrant
+    float8 position
+    boolean is_collapsed
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  TODO_TAGS {
+    uuid user_id FK
+    int todo_id FK
+    int tag_id FK
+  }
+
+  AUTH_USERS ||--o{ CATEGORIES : "owns"
+  AUTH_USERS ||--o{ TAGS : "owns"
+  AUTH_USERS ||--o{ TODOS : "owns"
+  AUTH_USERS ||--o{ RECURRENCE_RULES : "owns"
+  CATEGORIES |o--o{ TODOS : "classifies"
+  RECURRENCE_RULES |o--o{ TODOS : "defines repeat"
+  TODOS |o--o{ TODOS : "parent of"
+  TODOS ||--o{ TODO_TAGS : "has"
+  TAGS ||--o{ TODO_TAGS : "applied via"
+`;
+
+try {
+  const { svg } = await mermaid.render('erd-svg', diagram);
+  document.getElementById('erd').innerHTML = svg;
+} catch(e) {
+  document.getElementById('erd').innerHTML = '<p style="color:red">ERD 렌더링 오류: ' + e.message + '</p>';
+}
+</script>
+</body>
+</html>

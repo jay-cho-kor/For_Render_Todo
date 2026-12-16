@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.crt
+*.db-journal
+*.sqlite*
+client_secret*.json
+*.log
+*.db
+todo.db
+*.db-shm
+*.db-wal
+dist/
+.DS_Store
