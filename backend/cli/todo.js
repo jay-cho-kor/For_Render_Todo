@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js'
 import { readFileSync, writeFileSync, unlinkSync, mkdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
+import { createInterface } from 'readline'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: ANON_KEY } = process.env
 if (!SUPABASE_URL || !ANON_KEY) {
@@ -75,35 +76,19 @@ async function q(promise) {
 // ── Input helpers ─────────────────────────────────────────
 function ask(question) {
   return new Promise(resolve => {
-    process.stdout.write(question)
-    let buf = ''
-    process.stdin.setEncoding('utf8').resume()
-    process.stdin.on('data', chunk => {
-      buf += chunk
-      if (buf.includes('\n')) { process.stdin.pause(); resolve(buf.trim()) }
-    })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    rl.question(question, answer => { rl.close(); resolve(answer) })
   })
 }
 
 function askPassword(question) {
-  if (!process.stdin.isTTY) return ask(question)
   return new Promise(resolve => {
-    process.stdout.write(question)
-    let pw = ''
-    process.stdin.setRawMode(true).resume().setEncoding('utf8')
-    process.stdin.on('data', ch => {
-      if (ch === '\r' || ch === '\n' || ch === '\u0004') {
-        process.stdin.setRawMode(false).pause()
-        process.stdout.write('\n')
-        resolve(pw)
-      } else if (ch === '\u0003') {
-        process.exit()
-      } else if (ch === '\u007f') {
-        pw = pw.slice(0, -1)
-      } else {
-        pw += ch
-      }
-    })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    // Mute echoed characters (show nothing while typing password)
+    rl._writeToOutput = ch => {
+      if (ch === '\r\n' || ch === '\n' || ch === '\r') rl.output.write('\n')
+    }
+    rl.question(question, answer => { rl.close(); resolve(answer) })
   })
 }
 
