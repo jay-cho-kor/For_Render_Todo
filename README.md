@@ -86,19 +86,21 @@ Google 계정으로 로그인하면 본인의 할 일만 보입니다. 화면과
 
 동일한 Supabase 데이터베이스를 웹 UI 없이 터미널에서 직접 조작합니다.
 
-**사전 설정** (`backend/.env`):
-```
-SUPABASE_SERVICE_KEY=<service_role 키>   # Supabase → Settings → API
-CLI_USER_ID=<UUID>                        # Supabase → Authentication → Users
-```
+별도 환경변수 설정 없이 웹 앱과 동일한 `backend/.env`를 그대로 사용합니다.
+토큰은 `~/.todo-cli/session.json`에 캐싱되며 access token 만료 시 refresh token으로 자동 갱신합니다.
+
+> Google OAuth 계정은 Supabase Dashboard → Authentication → Users에서 비밀번호를 설정해야 로그인할 수 있습니다.
 
 **사용법:**
 ```powershell
-# 할 일 추가
-npm run cli --prefix backend -- add "보고서 작성"
+# 최초 1회 로그인 (이후 자동 갱신)
+npm run cli --prefix backend -- login
 
 # 미완료 목록
 npm run cli --prefix backend -- list
+
+# 할 일 추가
+npm run cli --prefix backend -- add "보고서 작성"
 
 # 완료 처리
 npm run cli --prefix backend -- done 42
@@ -108,6 +110,9 @@ npm run cli --prefix backend -- summary
 
 # 기한 지난 미완료 일정 일괄 완료
 npm run cli --prefix backend -- past-done
+
+# 로그아웃
+npm run cli --prefix backend -- logout
 ```
 
 ## 로컬 실행
