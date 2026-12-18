@@ -69,6 +69,47 @@ Google 계정으로 로그인하면 본인의 할 일만 보입니다. 화면과
 [재시작 시각·프로세스 번호·API 응답 기록](screenshots/persistence.txt) · [RLS 테스트 결과](screenshots/rls.txt) · [두 계정으로 실행한 테스트 코드](backend/test/live.js) · [RLS 정책](backend/src/db/schema.sql)
 
 
+## REST API
+
+전체 명세는 [docs/api.md](docs/api.md)를 참고하세요.
+
+| 그룹 | 엔드포인트 |
+|---|---|
+| 인증 | `POST /api/auth/email` · `GET /api/auth/google` · `GET /api/auth/me` · `POST /api/auth/logout` |
+| 할 일 | `GET /api/todos` · `POST /api/todos` · `PUT /api/todos/:id` · `PATCH /api/todos/:id/toggle` · `PATCH /api/todos/reorder` · `DELETE /api/todos/:id` |
+| 카테고리 | `GET /api/categories` · `POST /api/categories` · `PUT /api/categories/:id` · `DELETE /api/categories/:id` |
+| 태그 | `GET /api/tags` · `POST /api/tags` · `PUT /api/tags/:id` · `DELETE /api/tags/:id` |
+
+인증은 HttpOnly 세션 쿠키(`todo.sid`) 방식입니다. 로그인 후 쿠키가 자동으로 발급됩니다.
+
+## CLI
+
+동일한 Supabase 데이터베이스를 웹 UI 없이 터미널에서 직접 조작합니다.
+
+**사전 설정** (`backend/.env`):
+```
+SUPABASE_SERVICE_KEY=<service_role 키>   # Supabase → Settings → API
+CLI_USER_ID=<UUID>                        # Supabase → Authentication → Users
+```
+
+**사용법:**
+```powershell
+# 할 일 추가
+npm run cli --prefix backend -- add "보고서 작성"
+
+# 미완료 목록
+npm run cli --prefix backend -- list
+
+# 완료 처리
+npm run cli --prefix backend -- done 42
+
+# 오늘 완료한 작업 조회
+npm run cli --prefix backend -- summary
+
+# 기한 지난 미완료 일정 일괄 완료
+npm run cli --prefix backend -- past-done
+```
+
 ## 로컬 실행
 
 Node.js 24에서 검증했습니다. 프로젝트 루트에서 터미널 두 개를 사용합니다. 이미 설치된 환경에서는 `npm ci`를 생략합니다.
